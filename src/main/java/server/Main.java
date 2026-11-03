@@ -1,14 +1,18 @@
 package server;
-import java.nio.file.Path;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class Main {
+    private static final int IDLE_TIMEOUT_MILLIS = 5000;
+
     public static void main(String[] args) throws IOException {
         Router router = new Router();
         router.add("GET", "/health", request -> HttpResponse.text(200, "OK", "ok\n"));
@@ -27,13 +31,22 @@ public class Main {
 
     private static void handle(Socket client, Router router) {
         try (client) {
-            client.setSoTimeout(5000);
+            client.setSoTimeout(IDLE_TIMEOUT_MILLIS);
             BufferedReader reader = new BufferedReader(new InputStreamReader(client.getInputStream()));
-            HttpRequest request = RequestParser.parse(reader);
-            HttpResponse response = request == null
-                    ? HttpResponse.text(400, "Bad Request", "bad request\n")
-                    : router.route(request);
-            response.writeTo(client.getOutputStream());
+            OutputStream out = client.getOutputStream();
+            boolean keepAlive = true;
+            while (keepAlive) {
+                HttpRequest request;
+                try {
+                    request = RequestParser.parse(reader);
+                } catch (IllegalArgumentException e) {
+                    HttpResponse.text(400, "Bad Request", "bad request\n").writeTo(out, false);
+                    return;
+                }
+                if (request == null) return;
+                keepAlive = request.keepAlive();
+                router.route(request).writeTo(out, keepAlive);
+            }
         } catch (IOException ignored) {
         }
     }

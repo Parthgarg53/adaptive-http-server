@@ -10,11 +10,11 @@ public record HttpResponse(int status, String reason, String contentType, byte[]
         return new HttpResponse(status, reason, "text/plain; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
     }
 
-    public void writeTo(OutputStream out) throws IOException {
+    public void writeTo(OutputStream out, boolean keepAlive) throws IOException {
         String head = "HTTP/1.1 " + status + " " + reason + "\r\n"
                 + "Content-Type: " + contentType + "\r\n"
                 + "Content-Length: " + body.length + "\r\n"
-                + "Connection: close\r\n\r\n";
+                + "Connection: " + (keepAlive ? "keep-alive" : "close") + "\r\n\r\n";
         out.write(head.getBytes(StandardCharsets.UTF_8));
         out.write(body);
         out.flush();

@@ -11,7 +11,7 @@ public class RequestParser {
         String requestLine = reader.readLine();
         if (requestLine == null) return null;
         String[] parts = requestLine.split(" ");
-        if (parts.length != 3) return null;
+        if (parts.length != 3) throw new IllegalArgumentException("malformed request line");
 
         Map<String, String> headers = new HashMap<>();
         String line;
@@ -26,6 +26,6 @@ public class RequestParser {
         int question = target.indexOf('?');
         String path = question < 0 ? target : target.substring(0, question);
         String query = question < 0 ? "" : target.substring(question + 1);
-        return new HttpRequest(parts[0], path, query, headers);
+        return new HttpRequest(parts[0], path, query, parts[2], headers);
     }
 }
